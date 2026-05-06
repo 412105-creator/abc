@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>十日終焉 - 科技解構終端</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Noto+Sans+TC:wght@300;500;700&display=swap');
+
+        :root {
+            --cyan: #00f2ff;
+            --blue: #0066ff;
+            --purple: #bc13fe;
+            --danger: #ff0055;
+            --success: #39ff14;
+            --bg: #02060c;
+            --panel-bg: rgba(13, 17, 23, 0.95);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            scrollbar-width: thin;
+            scrollbar-color: var(--cyan) transparent;
+        }
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: var(--bg);
+            color: var(--cyan);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* 科技感背景線條 */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 242, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 242, 255, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            z-index: -1;
+        }
+
+        .terminal {
+            width: 90vw;
+            max-width: 1100px;
+            height: 85vh;
+            background: var(--panel-bg);
+            border: 1px solid rgba(0, 242, 255, 0.2);
+            position: relative;
+            display: grid;
+            grid-template-rows: auto auto 1fr auto;
+            padding: 20px;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.8);
+        }
+
+        /* 裝飾邊角 */
+        .corner {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--cyan);
+        }
+        .tl { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+        .tr { top: -2px; right: -2px; border-left: 0; border-bottom: 0; }
+        .bl { bottom: -2px; left: -2px; border-right: 0; border-top: 0; }
+        .br { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(0, 242, 255, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            letter-spacing: 5px;
+            text-transform: uppercase;
+        }
+
+        .stats {
+            display: flex;
+            gap: 30px;
+        }
+
+        .stat-item {
+            text-align: right;
+        }
+
+        .stat-label {
+            font-size: 0.6rem;
+            color: rgba(0, 242, 255, 0.5);
+            display: block;
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            color: var(--cyan);
+        }
+
+        /* 難度選擇器 */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .tab {
+            background: transparent;
+            border: 1px solid rgba(0, 242, 255, 0.3);
+            color: rgba(0, 242, 255, 0.5);
+            padding: 5px 15px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.7rem;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .tab.active {
+            background: var(--cyan);
+            color: #000;
+            border-color: var(--cyan);
+            box-shadow: 0 0 10px var(--cyan);
+        }
+
+        /* 核心矩陣 */
+        .matrix-container {
+            overflow-y: auto;
+            padding-right: 10px;
+            margin-bottom: 20px;
+        }
+
+        .matrix-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            gap: 8px;
+        }
+
+        .node {
+            aspect-ratio: 1;
+            background: rgba(0, 242, 255, 0.02);
+            border: 1px solid rgba(0, 242, 255, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .node:hover {
+            background: rgba(0, 242, 255, 0.1);
+            border-color: var(--cyan);
+            box-shadow: inset 0 0 10px rgba(0, 242, 255, 0.2);
+        }
+
+        .node.excluded {
+            opacity: 0.1;
+            background: #000;
+            border-color: rgba(255, 255, 255, 0.05);
+            color: transparent;
+            pointer-events: none;
+        }
+
+        .node.last-move {
+            border: 1px solid var(--purple);
+            background: rgba(188, 19, 254, 0.1);
+            box-shadow: 0 0 10px var(--purple);
+        }
+
+        .node.success {
+            background: var(--success);
+            color: #000;
+            border-color: var(--success);
+            box-shadow: 0 0 20px var(--success);
+        }
+
+        /* 控制區域 */
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 20px;
+            align-items: center;
+            border-top: 1px solid rgba(0, 242, 255, 0.1);
+            padding-top: 20px;
+        }
+
+        .log-display {
+            font-family: monospace;
+            font-size: 0.85rem;
+            color: var(--success);
+            height: 60px;
+            overflow-y: hidden;
+            display: flex;
+            flex-direction: column-reverse;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            background: #000;
+            border: 1px solid var(--cyan);
+            color: var(--cyan);
+            font-family: 'Orbitron', sans-serif;
+            padding: 10px;
+            width: 100px;
+            text-align: center;
+            outline: none;
+        }
+
+        button {
+            background: transparent;
+            border: 1px solid var(--cyan);
+            color: var(--cyan);
+            font-family: 'Orbitron', sans-serif;
+            padding: 10px 20px;
+            cursor: pointer;
+            transition: 0.3s;
+            text-transform: uppercase;
+        }
+
+        button:hover {
+            background: rgba(0, 242, 255, 0.1);
+            box-shadow: 0 0 15px var(--cyan);
+        }
+
+        /* 覆蓋層 */
+        #overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            text-align: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal {
+            border: 1px solid var(--cyan);
+            padding: 40px;
+            background: #050a12;
+            max-width: 500px;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.4; }
+            50% { opacity: 1; }
+            100% { opacity: 0.4; }
+        }
+
+        .scanning-line {
+            height: 2px;
+            width: 100%;
+            background: var(--cyan);
+            box-shadow: 0 0 10px var(--cyan);
+            position: absolute;
+            top: 0;
+            left: 0;
+            animation: scan 4s linear infinite;
+            pointer-events: none;
+            opacity: 0.3;
+        }
+
+        @keyframes scan {
+            from { top: 0; }
+            to { top: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="terminal">
+        <div class="corner tl"></div>
+        <div class="corner tr"></div>
+        <div class="corner bl"></div>
+        <div class="corner br"></div>
+        <div class="scanning-line"></div>
+
+        <header>
+            <div class="title">Decipher_Terminal.v1</div>
+            <div class="stats">
+                <div class="stat-item">
+                    <span class="stat-label">Scan Range</span>
+                    <span class="stat-value" id="range-text">1 - 100</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Life Signal</span>
+                    <span class="stat-value" id="life-text">09</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Zodiac Gate</span>
+                    <span class="stat-value" id="zodiac-text">RAT</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="tabs">
+            <button class="tab active" data-lv="human">Human</button>
+            <button class="tab" data-lv="earth">Earth</button>
+            <button class="tab" data-lv="heaven">Heaven</button>
+        </div>
+
+        <div class="matrix-container">
+            <div class="matrix-grid" id="grid"></div>
+        </div>
+
+        <div class="controls">
+            <div class="log-display" id="logs">
+                <div>> SYSTEM READY. Awaiting input...</div>
+            </div>
+            <div class="input-group">
+                <input type="number" id="input" placeholder="CODE">
+                <button id="exec">Execute</button>
+                <button id="echo" style="border-color: var(--purple); color: var(--purple);">Echo</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="overlay">
+        <div class="modal">
+            <h2 id="modal-title" style="font-family: 'Orbitron'; font-size: 2.5rem; margin-bottom: 20px;"></h2>
+            <p id="modal-msg" style="margin-bottom: 30px;"></p>
+            <button onclick="resetGame()">Retry Cycle</button>
+        </div>
+    </div>
+
+    <script>
+        const ZODIACS = ["RAT", "OX", "TIGER", "RABBIT", "DRAGON", "SNAKE", "HORSE", "GOAT", "MONKEY", "ROOSTER", "DOG", "PIG"];
+        
+        let state = {
+            level: 'human',
+            max: 100,
+            target: 0,
+            low: 1,
+            high: 100,
+            life: 9,
+            gameOver: false
+        };
+
+        const dom = {
+            grid: document.getElementById('grid'),
+            range: document.getElementById('range-text'),
+            life: document.getElementById('life-text'),
+            zodiac: document.getElementById('zodiac-text'),
+            logs: document.getElementById('logs'),
+            input: document.getElementById('input'),
+            exec: document.getElementById('exec'),
+            echo: document.getElementById('echo'),
+            overlay: document.getElementById('overlay'),
+            modalTitle: document.getElementById('modal-title'),
+            modalMsg: document.getElementById('modal-msg')
+        };
+
+        function addLog(msg, type = 'success') {
+            const div = document.createElement('div');
+            div.textContent = `> ${msg}`;
+            div.style.color = type === 'error' ? 'var(--danger)' : 'var(--success)';
+            dom.logs.prepend(div);
+        }
+
+        function init() {
+            if (state.level === 'human') { state.max = 100; state.life = 9; }
+            else if (state.level === 'earth') { state.max = 256; state.life = 8; }
+            else { state.max = 512; state.life = 7; }
+
+            state.target = Math.floor(Math.random() * state.max) + 1;
+            state.low = 1;
+            state.high = state.max;
+            state.gameOver = false;
+
+            dom.zodiac.textContent = ZODIACS[Math.floor(Math.random() * ZODIACS.length)];
+            dom.life.textContent = state.life.toString().padStart(2, '0');
+            dom.range.textContent = `${state.low} - ${state.high}`;
+            dom.overlay.style.display = 'none';
+            dom.echo.disabled = false;
+            
+            renderGrid();
+            addLog(`INITIALIZED: [${state.level.toUpperCase()}] 模式。目標範圍 1 - ${state.max}`);
+        }
+
+        function renderGrid() {
+            dom.grid.innerHTML = '';
+            for (let i = 1; i <= state.max; i++) {
+                const node = document.createElement('div');
+                node.className = 'node';
+                node.id = `node-${i}`;
+                node.textContent = i;
+                node.onclick = () => {
+                    if (!state.gameOver) {
+                        dom.input.value = i;
+                        handleAction();
+                    }
+                };
+                dom.grid.appendChild(node);
+            }
+        }
+
+        function handleAction() {
+            if (state.gameOver) return;
+            const val = parseInt(dom.input.value);
+            if (isNaN(val) || val < 1 || val > state.max) return;
+
+            if (val === state.target) {
+                win();
+            } else {
+                state.life--;
+                dom.life.textContent = state.life.toString().padStart(2, '0');
+
+                if (val < state.target) {
+                    state.low = Math.max(state.low, val + 1);
+                    addLog(`ERROR: [${val}] 低於目標。`, 'error');
+                } else {
+                    state.high = Math.min(state.high, val - 1);
+                    addLog(`ERROR: [${val}] 高於目標。`, 'error');
+                }
+
+                updateNodes(val);
+                if (state.life <= 0) lose();
+            }
+            dom.range.textContent = `${state.low} - ${state.high}`;
+            dom.input.value = '';
+        }
+
+        function updateNodes(lastVal) {
+            for (let i = 1; i <= state.max; i++) {
+                const el = document.getElementById(`node-${i}`);
+                if (!el) continue;
+                
+                el.classList.remove('last-move');
+                if (i === lastVal) el.classList.add('last-move');
+
+                if (i < state.low || i > state.high) {
+                    el.classList.add('excluded');
+                }
+            }
+        }
+
+        function win() {
+            state.gameOver = true;
+            const targetNode = document.getElementById(`node-${state.target}`);
+            if (targetNode) targetNode.classList.add('success');
+            
+            dom.modalTitle.textContent = "ACCESS GRANTED";
+            dom.modalTitle.style.color = "var(--success)";
+            dom.modalMsg.textContent = `成功破解座標 [ ${state.target} ]。試煉通過。`;
+            dom.overlay.style.display = 'flex';
+        }
+
+        function lose() {
+            state.gameOver = true;
+            dom.modalTitle.textContent = "CONNECTION LOST";
+            dom.modalTitle.style.color = "var(--danger)";
+            dom.modalMsg.textContent = `生存幾率歸零。目標座標原為 [ ${state.target} ]。`;
+            dom.overlay.style.display = 'flex';
+        }
+
+        dom.exec.onclick = handleAction;
+        dom.input.onkeypress = (e) => e.key === 'Enter' && handleAction();
+
+        dom.echo.onclick = () => {
+            const mid = Math.floor((state.low + state.high) / 2);
+            addLog(`ECHO: 推薦嘗試中位點座標 ${mid}`, 'success');
+            dom.echo.disabled = true;
+        };
+
+        document.querySelectorAll('.tab').forEach(btn => {
+            btn.onclick = () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                btn.classList.add('active');
+                state.level = btn.dataset.lv;
+                init();
+            };
+        });
+
+        function resetGame() {
+            init();
+        }
+
+        init();
+    </script>
+</body>
+</html>
